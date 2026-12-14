@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beat Flash Visualizer</title>
+    <style>
+        body {
+            margin: 0;
+            height: 100vh;
+            background-color: #000000;
+            color: #ffffff;
+            font-family: system-ui, -apple-system, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            transition: background-color 0.04s ease-out;
+        }
+        #controls {
+            background: rgba(20, 20, 20, 0.85);
+            padding: 20px 30px;
+            border-radius: 12px;
+            text-align: center;
+            border: 1px solid #333;
+            z-index: 10;
+        }
+        button {
+            background: #ffffff;
+            color: #000000;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-bottom: 15px;
+        }
+        button:hover {
+            background: #dddddd;
+        }
+        .slider-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: 14px;
+            color: #aaa;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="controls">
+        <button id="startBtn">Start Visualizer</button>
+        <div class="slider-group">
+            <label for="threshold">Beat Sensitivity</label>
+            <input type="range" id="threshold" min="100" max="240" value="175">
+        </div>
+    </div>
+
+    <script>
+        const startBtn = document.getElementById('startBtn');
+        const thresholdSlider = document.getElementById('threshold');
+        const controls = document.getElementById('controls');
+        let audioCtx, analyser, dataArray;
+        let isRunning = false;
+
+        startBtn.addEventListener('click', async () => {
+            if (isRunning) return;
+            
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const source = audioCtx.createMediaStreamSource(stream);
+                
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 256;
+                source.connect(analyser);
+                
+                dataArray = new Uint8Array(analyser.frequencyBinCount);
+                isRunning = true;
+                startBtn.textContent = "Listening to Beat...";
+                startBtn.style.opacity = "0.5";
+                
+                renderLoop();
+            } catch (err) {
+                alert("Microphone access is required to hear the music.");
+            }
+        });
+
+        function renderLoop() {
+            requestAnimationFrame(renderLoop);
+            analyser.getByteFrequencyData(dataArray);
+
+            // Focus on low-end bass frequencies (first 10 bins)
+            let bassSum = 0;
+            for (let i = 0; i < 10; i++) {
+                bassSum += dataArray[i];
+            }
+            const bassAverage = bassSum / 10;
+            const threshold = Number(thresholdSlider.value);
+
+            // Trigger white flash when bass hits above threshold
+            if (bassAverage > threshold) {
+                const intensity = Math.min(255, Math.floor((bassAverage - threshold) * 4) + 150);
+                document.body.style.backgroundColor = `rgb(${intensity}, ${intensity}, ${intensity})`;
+            } else {
+                document.body.style.backgroundColor = '#000000';
+            }
+        }
+    </script>
+</body>
+</html>
